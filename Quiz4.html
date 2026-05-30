@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroBot - Agente Supermercado</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f0f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .chat-box {
+      width: 420px;
+      height: 600px;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      background: #2e7d32;
+      color: white;
+      padding: 14px 16px;
+    }
+    .header h2 { font-size: 16px; font-weight: bold; }
+    .header p  { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #fafafa;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 80%;
+    }
+    .msg.user  { align-self: flex-end; align-items: flex-end; }
+    .msg.agent { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 9px 13px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .msg.agent .bubble {
+      background: #e8f5e9;
+      border: 1px solid #c8e6c9;
+      color: #1a1a1a;
+      border-top-left-radius: 2px;
+    }
+    .msg.user .bubble {
+      background: #2e7d32;
+      color: white;
+      border-top-right-radius: 2px;
+    }
+
+    .hora {
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 3px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 14px;
+      border-top: 1px solid #eee;
+      background: white;
+    }
+    .chip {
+      font-size: 12px;
+      padding: 5px 11px;
+      border: 1px solid #ccc;
+      border-radius: 20px;
+      background: white;
+      cursor: pointer;
+      font-family: Arial, sans-serif;
+      color: #333;
+    }
+    .chip:hover { background: #2e7d32; color: white; border-color: #2e7d32; }
+
+    .input-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid #ddd;
+      background: white;
+    }
+    #inp {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-family: Arial, sans-serif;
+      outline: none;
+    }
+    #inp:focus { border-color: #2e7d32; }
+
+    button.send {
+      padding: 9px 16px;
+      background: #2e7d32;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: Arial, sans-serif;
+    }
+    button.send:hover { background: #1b5e20; }
+  </style>
+</head>
+<body>
+
+<div class="chat-box">
+
+  <div class="header">
+    <h2>🛒 AgroBot</h2>
+    <p>Asistente de Agrocomercial Cagir</p>
+  </div>
+
+  <div id="chat"></div>
+
+  <div class="chips">
+    <button class="chip" onclick="enviar('hola')">hola</button>
+    <button class="chip" onclick="enviar('buscar arroz')">buscar arroz</button>
+    <button class="chip" onclick="enviar('precio de la leche')">precio leche</button>
+    <button class="chip" onclick="enviar('que ofertas hay')">ofertas</button>
+    <button class="chip" onclick="enviar('domicilio')">domicilio</button>
+    <button class="chip" onclick="enviar('quiero devolver algo')">devolver</button>
+    <button class="chip" onclick="enviar('adios')">adiós</button>
+  </div>
+
+  <div class="input-bar">
+    <input id="inp" type="text" placeholder="Escribe tu mensaje..." autocomplete="off" />
+    <button class="send" onclick="enviar()">Enviar</button>
+  </div>
+
+</div>
+
+<script>
+
+  /* ── INVENTARIO ── */
+  const INVENTARIO = {
+    arroz:      { nombre: 'Arroz Diana 500g',      precio: 4200  },
+    aceite:     { nombre: 'Aceite Gourmet 900ml',  precio: 12500 },
+    leche:      { nombre: 'Leche Alqueria 1L',     precio: 3800  },
+    pan:        { nombre: 'Pan tajado Bimbo',       precio: 5600  },
+    huevos:     { nombre: 'Huevos AA x12',          precio: 9800  },
+    pollo:      { nombre: 'Pechuga de pollo 1kg',  precio: 14900 },
+    papa:       { nombre: 'Papa pastusa 1kg',       precio: 3200  },
+    tomate:     { nombre: 'Tomate chonto 500g',     precio: 2800  },
+    agua:       { nombre: 'Agua Cristal 1.5L',      precio: 2200  },
+    coca:       { nombre: 'Coca-Cola 1.5L',         precio: 5400  },
+    jabon:      { nombre: 'Jabon Dove x3',          precio: 11200 },
+    detergente: { nombre: 'Detergente Ariel 1kg',   precio: 16800 },
+  };
+
+  /* ── OFERTAS ── */
+  const OFERTAS = [
+    'Frutas y verduras: 30% OFF',
+    'Leche Alqueria 1L: 2x1',
+    'Carnes frias: 20% OFF',
+    'Bebidas 1.5L: $2.500 c/u',
+    'Aseo personal: 15% OFF',
+  ];
+
+  function fmt(n) { return '$' + n.toLocaleString('es-CO'); }
+  function hora() { return new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }); }
+  function norm(s) {
+    return s.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9 ]/g, ' ');
+  }
+
+  /* ════════════════════════════════
+     7 PERCEPCIONES DEL AGENTE
+  ════════════════════════════════ */
+  function detectar(texto) {
+    const t = norm(texto);
+
+    // 1. SALUDAR
+    if (/\b(hola|buenos|buenas|hey|bienvenido)\b/.test(t)) {
+      return 'Hola, bienvenido a Agrocomercial Cagir!\n\nPuedo ayudarte con:\n- Buscar productos\n- Consultar precios\n- Ver ofertas del dia\n- Informacion de domicilio\n- Gestionar devoluciones\n\nEscribe lo que necesitas.';
+    }
+
+    // 2. DESPEDIR
+    if (/\b(adios|chao|bye|hasta|gracias|nos vemos)\b/.test(t)) {
+      return 'Gracias por visitarnos. Hasta pronto!\nAtendemos de lunes a sabado de 7am a 6pm.';
+    }
+
+    // 3. BUSCAR
+    if (/\b(buscar|busco|hay|tienen|existe|donde)\b/.test(t)) {
+      const resultados = Object.entries(INVENTARIO).filter(([k]) => t.includes(k));
+      if (resultados.length === 0) {
+        return 'No encontre ese producto en el catalogo.\nTenemos: arroz, aceite, leche, pan, huevos, pollo, papa, tomate, agua, coca-cola, jabon y detergente.';
+      }
+      const lista = resultados.map(([, v]) => '- ' + v.nombre + ': ' + fmt(v.precio)).join('\n');
+      return 'Encontre lo siguiente:\n\n' + lista;
+    }
+
+    // 4. PRECIO
+    if (/\b(precio|costo|vale|cuesta|cuanto|valor)\b/.test(t)) {
+      const resultados = Object.entries(INVENTARIO).filter(([k]) => t.includes(k));
+      if (resultados.length === 0) {
+        return 'Indica el producto del que quieres saber el precio.\nEjemplo: "precio del arroz".';
+      }
+      const lista = resultados.map(([, v]) => '- ' + v.nombre + ': ' + fmt(v.precio)).join('\n');
+      return 'Precios actualizados:\n\n' + lista;
+    }
+
+    // 5. OFERTA
+    if (/\b(oferta|descuento|promo|rebaja|especial|2x1|barato)\b/.test(t)) {
+      const lista = OFERTAS.map(o => '- ' + o).join('\n');
+      return 'Ofertas de hoy en Agrocomercial Cagir:\n\n' + lista + '\n\nValidas solo hoy hasta agotar stock.';
+    }
+
+    // 6. DOMICILIO
+    if (/\b(domicilio|delivery|envio|entrega|despacho|a casa|llevar)\b/.test(t)) {
+      return 'Informacion de domicilio:\n\n- Cobertura: toda la ciudad\n- Tiempo estimado: 30 a 45 minutos\n- Costo de envio: $3.500\n- Envio GRATIS en compras mayores a $60.000\n- Horario: lunes a sabado de 7am a 5:30pm';
+    }
+
+    // 7. DEVOLVER
+    if (/\b(devolver|devolucion|cambio|reembolso|malo|vencido|danado|garantia)\b/.test(t)) {
+      return 'Proceso de devolucion:\n\n- Plazo: hasta 48 horas despues de la compra\n- Motivos validos: producto vencido, danado o incorrecto\n\nPasos:\n1. Ten tu numero de pedido\n2. Describe el problema\n3. Adjunta una foto si es posible\n\nEl reembolso se procesa en 24 a 48 horas.';
+    }
+
+    // DEFAULT
+    return 'No entendi tu mensaje. Puedes preguntarme sobre:\nbuscar productos, precios, ofertas, domicilio o devoluciones.';
+  }
+
+  /* ── RENDER ── */
+  function agregarMensaje(rol, texto) {
+    const chat = document.getElementById('chat');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + rol;
+
+    const bub = document.createElement('div');
+    bub.className = 'bubble';
+    bub.innerHTML = texto.replace(/\n/g, '<br>');
+
+    const h = document.createElement('div');
+    h.className = 'hora';
+    h.textContent = hora();
+
+    wrap.appendChild(bub);
+    wrap.appendChild(h);
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  /* ── ENVIAR ── */
+  function enviar(texto) {
+    const inp = document.getElementById('inp');
+    const msg = texto !== undefined ? texto : inp.value.trim();
+    if (!msg) return;
+    inp.value = '';
+
+    agregarMensaje('user', msg);
+
+    setTimeout(function() {
+      agregarMensaje('agent', detectar(msg));
+    }, 400);
+  }
+
+  document.getElementById('inp').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') enviar();
+  });
+
+  // Mensaje inicial
+  setTimeout(function() {
+    agregarMensaje('agent', 'Hola, bienvenido a Agrocomercial Cagir!\nEscribe "hola" para comenzar o elige una opcion de arriba.');
+  }, 200);
+
+</script>
+</body>
+</html>
